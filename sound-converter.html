@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Sound Units</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg: #080c10;
+    --panel: #0d1420;
+    --border: #1a2d45;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff14;
+    --text: #c8dbe8;
+    --muted: #4a6070;
+    --glow: 0 0 20px rgba(0,229,255,0.3);
+    --glow2: 0 0 20px rgba(57,255,20,0.3);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Oscilloscope background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(0,229,255,0.03) 39px, rgba(0,229,255,0.03) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(0,229,255,0.03) 39px, rgba(0,229,255,0.03) 40px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  canvas#scope {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    opacity: 0.12;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+  }
+
+  header {
+    text-align: center;
+    padding: 28px 0 32px;
+  }
+
+  .logo {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 6px;
+    color: var(--accent);
+    text-transform: uppercase;
+    opacity: 0.7;
+    margin-bottom: 10px;
+  }
+
+  header h1 {
+    font-size: 32px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 2px;
+    text-shadow: 0 0 30px rgba(0,229,255,0.5);
+  }
+
+  header h1 span { color: var(--accent); }
+
+  .subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    margin-top: 6px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+  }
+
+  .tab {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 10px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .tab.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: bold;
+    box-shadow: var(--glow);
+  }
+
+  .tab:not(.active):hover { color: var(--accent); }
+
+  /* Panels */
+  .panel {
+    display: none;
+    animation: fadeIn 0.3s ease;
+  }
+  .panel.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Card */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.6;
+  }
+
+  .card-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  /* Input group */
+  .input-group {
+    margin-bottom: 16px;
+  }
+
+  .input-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .unit-badge {
+    background: rgba(0,229,255,0.1);
+    border: 1px solid rgba(0,229,255,0.3);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+  }
+
+  input[type="number"], input[type="range"] {
+    width: 100%;
+  }
+
+  input[type="number"] {
+    background: rgba(0,229,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 20px;
+    padding: 12px 16px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    text-align: left;
+    direction: ltr;
+  }
+
+  input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,229,255,0.15);
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { opacity: 0.5; }
+
+  /* Slider */
+  input[type="range"] {
+    -webkit-appearance: none;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    margin: 8px 0;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(0,229,255,0.6);
+  }
+
+  /* Result display */
+  .result-grid {
+    display: grid;
+    gap: 10px;
+  }
+
+  .result-item {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+
+  .result-item:hover { border-color: var(--accent); }
+  .result-item:active { background: rgba(0,229,255,0.05); }
+
+  .result-name {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .result-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 18px;
+    color: var(--accent3);
+    text-shadow: var(--glow2);
+    direction: ltr;
+  }
+
+  .result-value span {
+    font-size: 11px;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+
+  /* VU Meter */
+  .vu-meter {
+    margin: 16px 0;
+    height: 24px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .vu-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.1s ease;
+    background: linear-gradient(90deg, #39ff14 0%, #ffdd00 60%, #ff6b35 80%, #ff0000 100%);
+    position: relative;
+  }
+
+  .vu-marks {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+
+  .vu-mark {
+    position: absolute;
+    bottom: 2px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 8px;
+    color: rgba(0,0,0,0.7);
+    transform: translateX(-50%);
+  }
+
+  /* DB specific */
+  .db-visual {
+    margin: 16px 0;
+  }
+
+  .db-bar-container {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .db-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .db-bar-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    width: 60px;
+    text-align: right;
+    flex-shrink: 0;
+    direction: ltr;
+  }
+
+  .db-bar {
+    flex: 1;
+    height: 14px;
+    background: rgba(0,0,0,0.4);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .db-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+
+  /* Formula box */
+  .formula-box {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid rgba(0,229,255,0.15);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 12px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    direction: ltr;
+    text-align: left;
+  }
+
+  .formula-box strong {
+    color: var(--accent);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 10px;
+    letter-spacing: 2px;
+  }
+
+  /* Info chip */
+  .info-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(57,255,20,0.08);
+    border: 1px solid rgba(57,255,20,0.2);
+    color: var(--accent3);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 11px;
+    font-family: 'Share Tech Mono', monospace;
+    margin-top: 12px;
+  }
+
+  /* Copy feedback */
+  .copy-toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--accent);
+    color: #000;
+    padding: 10px 24px;
+    border-radius: 100px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    font-weight: bold;
+    transition: transform 0.3s ease;
+    z-index: 100;
+  }
+
+  .copy-toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Toggle switch for speed of sound */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .toggle {
+    position: relative;
+    width: 44px;
+    height: 24px;
+  }
+
+  .toggle input { display: none; }
+
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .toggle input:checked + .toggle-track { background: var(--accent2); }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 18px; height: 18px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    pointer-events: none;
+  }
+
+  .toggle input:checked ~ .toggle-thumb { transform: translateX(20px); }
+
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 20px 0;
+  }
+
+  /* Responsive */
+  @media (max-width: 400px) {
+    header h1 { font-size: 26px; }
+    .result-value { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scope"></canvas>
+
+<div class="container">
+  <header>
+    <div class="logo">◈ Audio Tools ◈</div>
+    <h1>SOUND <span>UNITS</span></h1>
+    <div class="subtitle">// CONVERTER v2.0</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('ms')">ms ↔ m</button>
+    <button class="tab" onclick="switchTab('hz')">Hz ↔ λ</button>
+    <button class="tab" onclick="switchTab('db')">dB ratio</button>
+  </div>
+
+  <!-- ===== MS / DISTANCE ===== -->
+  <div class="panel active" id="panel-ms">
+    <div class="card">
+      <div class="card-title">⟳ time ↔ distance</div>
+
+      <div class="toggle-row">
+        <span>אוויר (343 m/s)</span>
+        <label class="toggle">
+          <input type="checkbox" id="mediumToggle" onchange="updateMS()">
+          <span class="toggle-track"></span>
+          <span class="toggle-thumb"></span>
+        </label>
+        <span>מים (1481 m/s)</span>
+      </div>
+
+      <div class="input-group">
+        <div class="input-label">
+          זמן
+          <span class="unit-badge">ms</span>
+        </div>
+        <input type="number" id="msInput" value="10" min="0" step="0.1" oninput="updateMS()" placeholder="הכנס ערך...">
+        <input type="range" id="msSlider" min="0" max="1000" step="0.5" value="10" oninput="msInput.value=this.value;updateMS()">
+      </div>
+
+      <div class="result-grid">
+        <div class="result-item" onclick="copyVal('ms-m')">
+          <div class="result-name">מרחק / distance</div>
+          <div class="result-value" id="ms-m">— <span>m</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('ms-cm')">
+          <div class="result-name">centimeters</div>
+          <div class="result-value" id="ms-cm">— <span>cm</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('ms-ft')">
+          <div class="result-name">feet</div>
+          <div class="result-value" id="ms-ft">— <span>ft</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('ms-samples')">
+          <div class="result-name">samples (44.1kHz)</div>
+          <div class="result-value" id="ms-samples">— <span>smpl</span></div>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <strong>// FORMULA</strong>
+        d = t × c &nbsp;|&nbsp; c(air) = 343 m/s &nbsp;|&nbsp; c(water) = 1481 m/s
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">⟳ distance → time</div>
+      <div class="input-group">
+        <div class="input-label">
+          מרחק
+          <span class="unit-badge">m</span>
+        </div>
+        <input type="number" id="mInput" value="3.43" min="0" step="0.1" oninput="updateDist()" placeholder="מרחק במטרים...">
+      </div>
+      <div class="result-grid">
+        <div class="result-item" onclick="copyVal('dist-ms')">
+          <div class="result-name">זמן / time delay</div>
+          <div class="result-value" id="dist-ms">— <span>ms</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('dist-μs')">
+          <div class="result-name">microseconds</div>
+          <div class="result-value" id="dist-μs">— <span>μs</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== HZ / WAVELENGTH ===== -->
+  <div class="panel" id="panel-hz">
+    <div class="card">
+      <div class="card-title">∿ frequency ↔ wavelength</div>
+
+      <div class="input-group">
+        <div class="input-label">
+          תדר
+          <span class="unit-badge">Hz</span>
+        </div>
+        <input type="number" id="hzInput" value="1000" min="1" max="25000" step="1" oninput="updateHz()" placeholder="הכנס תדר...">
+        <input type="range" id="hzSlider" min="20" max="20000" step="1" value="1000" 
+          oninput="hzInput.value=this.value;updateHz()">
+      </div>
+
+      <div id="noteDisplay" class="info-chip">♩ —</div>
+
+      <div class="divider"></div>
+
+      <div class="result-grid">
+        <div class="result-item" onclick="copyVal('hz-wl')">
+          <div class="result-name">אורך גל / wavelength</div>
+          <div class="result-value" id="hz-wl">— <span>m</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('hz-wlcm')">
+          <div class="result-name">centimeters</div>
+          <div class="result-value" id="hz-wlcm">— <span>cm</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('hz-period')">
+          <div class="result-name">מחזור / period</div>
+          <div class="result-value" id="hz-period">— <span>ms</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('hz-octave')">
+          <div class="result-name">octave bands ±</div>
+          <div class="result-value" id="hz-octave" style="font-size:13px">—</div>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <strong>// FORMULA</strong>
+        λ = c / f &nbsp;|&nbsp; c = 343 m/s &nbsp;|&nbsp; T = 1/f
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">∿ wavelength → frequency</div>
+      <div class="input-group">
+        <div class="input-label">
+          אורך גל
+          <span class="unit-badge">m</span>
+        </div>
+        <input type="number" id="wlInput" value="0.343" min="0.001" step="0.001" oninput="updateWL()" placeholder="אורך גל במטרים...">
+      </div>
+      <div class="result-grid">
+        <div class="result-item" onclick="copyVal('wl-hz')">
+          <div class="result-name">תדר / frequency</div>
+          <div class="result-value" id="wl-hz">— <span>Hz</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('wl-khz')">
+          <div class="result-name">kilohertz</div>
+          <div class="result-value" id="wl-khz">— <span>kHz</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== DB ===== -->
+  <div class="panel" id="panel-db">
+    <div class="card">
+      <div class="card-title">◈ db ↔ amplitude ratio</div>
+
+      <div class="tabs" style="margin-bottom:16px">
+        <button class="tab active" id="dbModeAmp" onclick="setDbMode('amplitude')" style="font-size:10px">Amplitude</button>
+        <button class="tab" id="dbModePow" onclick="setDbMode('power')" style="font-size:10px">Power</button>
+      </div>
+
+      <div class="input-group">
+        <div class="input-label">
+          רמה
+          <span class="unit-badge">dB</span>
+        </div>
+        <input type="number" id="dbInput" value="6" min="-120" max="40" step="0.1" oninput="updateDB()" placeholder="ערך ב-dB...">
+        <input type="range" id="dbSlider" min="-40" max="40" step="0.1" value="6"
+          oninput="dbInput.value=this.value;updateDB()">
+      </div>
+
+      <!-- VU meter -->
+      <div class="vu-meter">
+        <div class="vu-fill" id="vuFill" style="width:60%"></div>
+      </div>
+
+      <div class="result-grid">
+        <div class="result-item" onclick="copyVal('db-ratio')">
+          <div class="result-name">יחס עוצמה / ratio</div>
+          <div class="result-value" id="db-ratio">— <span>×</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('db-percent')">
+          <div class="result-name">אחוזים / percent</div>
+          <div class="result-value" id="db-percent">— <span>%</span></div>
+        </div>
+        <div class="result-item" onclick="copyVal('db-gain')">
+          <div class="result-name">gain description</div>
+          <div class="result-value" id="db-gain" style="font-size:13px; color: var(--accent2)">—</div>
+        </div>
+      </div>
+
+      <div class="formula-box">
+        <strong>// FORMULA</strong>
+        <span id="dbFormula">dB = 20 × log₁₀(A) &nbsp;|&nbsp; A = 10^(dB/20)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">◈ ratio → db</div>
+      <div class="input-group">
+        <div class="input-label">
+          יחס
+          <span class="unit-badge">×</span>
+        </div>
+        <input type="number" id="ratioInput" value="2" min="0.001" step="0.01" oninput="updateRatio()" placeholder="יחס (לדוגמה: 2)...">
+      </div>
+
+      <div class="db-visual">
+        <div class="db-bar-container" id="dbBars"></div>
+      </div>
+
+      <div class="result-grid">
+        <div class="result-item" onclick="copyVal('ratio-db')">
+          <div class="result-name">רמה / level</div>
+          <div class="result-value" id="ratio-db">— <span>dB</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reference table -->
+    <div class="card">
+      <div class="card-title">⊞ reference table</div>
+      <div class="result-grid" id="refTable"></div>
+    </div>
+  </div>
+</div>
+
+<div class="copy-toast" id="toast">✓ copied!</div>
+
+<script>
+// ============ OSCILLOSCOPE CANVAS ============
+const canvas = document.getElementById('scope');
+const ctx = canvas.getContext('2d');
+let t = 0;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function drawScope() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#00e5ff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  
+  const h = canvas.height;
+  const w = canvas.width;
+  const mid = h * 0.5;
+  
+  for (let x = 0; x < w; x++) {
+    const freq1 = 0.02, freq2 = 0.007, freq3 = 0.041;
+    const y = mid 
+      + Math.sin(x * freq1 + t) * 40
+      + Math.sin(x * freq2 + t * 0.7) * 25
+      + Math.sin(x * freq3 + t * 1.3) * 12;
+    x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  
+  t += 0.015;
+  requestAnimationFrame(drawScope);
+}
+drawScope();
+
+// ============ GLOBALS ============
+let dbMode = 'amplitude'; // amplitude or power
+
+// ============ UTILS ============
+function fmt(v, d=3) {
+  if (!isFinite(v)) return '∞';
+  if (Math.abs(v) >= 1000000) return (v/1000000).toFixed(2) + 'M';
+  if (Math.abs(v) >= 1000) return (v/1000).toFixed(2) + 'k';
+  if (Math.abs(v) < 0.001 && v !== 0) return v.toExponential(2);
+  return parseFloat(v.toFixed(d)).toString();
+}
+
+function copyVal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let text = el.textContent.replace(/[^\d.\-+e]/g, '');
+  navigator.clipboard.writeText(text).catch(()=>{});
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ============ MS / DISTANCE ============
+function getSpeedOfSound() {
+  return document.getElementById('mediumToggle').checked ? 1481 : 343;
+}
+
+function updateMS() {
+  const ms = parseFloat(document.getElementById('msInput').value) || 0;
+  const c = getSpeedOfSound();
+  const s = ms / 1000;
+  const m = s * c;
+  document.getElementById('ms-m').innerHTML = fmt(m) + ' <span>m</span>';
+  document.getElementById('ms-cm').innerHTML = fmt(m*100) + ' <span>cm</span>';
+  document.getElementById('ms-ft').innerHTML = fmt(m*3.28084) + ' <span>ft</span>';
+  document.getElementById('ms-samples').innerHTML = fmt(ms * 44.1, 0) + ' <span>smpl</span>';
+  
+  // sync slider
+  const slider = document.getElementById('msSlider');
+  if (ms <= 1000) slider.value = ms;
+}
+
+function updateDist() {
+  const m = parseFloat(document.getElementById('mInput').value) || 0;
+  const c = getSpeedOfSound();
+  const ms = (m / c) * 1000;
+  document.getElementById('dist-ms').innerHTML = fmt(ms) + ' <span>ms</span>';
+  document.getElementById('dist-μs').innerHTML = fmt(ms*1000) + ' <span>μs</span>';
+}
+
+// ============ HZ / WAVELENGTH ============
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function freqToNote(freq) {
+  if (freq <= 0) return '—';
+  const midi = 69 + 12 * Math.log2(freq / 440);
+  const note = NOTE_NAMES[Math.round(midi) % 12];
+  const octave = Math.floor(Math.round(midi) / 12) - 1;
+  const cents = Math.round((midi - Math.round(midi)) * 100);
+  const cStr = cents !== 0 ? (cents > 0 ? '+' : '') + cents + 'ȼ' : '';
+  return `♩ ${note}${octave} ${cStr}`;
+}
+
+function updateHz() {
+  const f = parseFloat(document.getElementById('hzInput').value) || 0;
+  const c = 343;
+  const wl = c / f;
+  const period = 1000 / f;
+  const oct_up = f * 2;
+  const oct_dn = f / 2;
+
+  document.getElementById('hz-wl').innerHTML = fmt(wl) + ' <span>m</span>';
+  document.getElementById('hz-wlcm').innerHTML = fmt(wl*100, 1) + ' <span>cm</span>';
+  document.getElementById('hz-period').innerHTML = fmt(period) + ' <span>ms</span>';
+  document.getElementById('hz-octave').innerHTML = fmt(oct_dn) + ' Hz <span style="color:var(--muted)">↓oct↑</span> ' + fmt(oct_up) + ' Hz';
+  document.getElementById('noteDisplay').textContent = freqToNote(f);
+
+  const slider = document.getElementById('hzSlider');
+  if (f >= 20 && f <= 20000) slider.value = f;
+}
+
+function updateWL() {
+  const wl = parseFloat(document.getElementById('wlInput').value) || 0.001;
+  const c = 343;
+  const f = c / wl;
+  document.getElementById('wl-hz').innerHTML = fmt(f, 1) + ' <span>Hz</span>';
+  document.getElementById('wl-khz').innerHTML = fmt(f/1000, 4) + ' <span>kHz</span>';
+}
+
+// ============ DB ============
+function setDbMode(mode) {
+  dbMode = mode;
+  document.getElementById('dbModeAmp').classList.toggle('active', mode === 'amplitude');
+  document.getElementById('dbModePow').classList.toggle('active', mode === 'power');
+  document.getElementById('dbFormula').textContent = mode === 'amplitude'
+    ? 'dB = 20 × log₁₀(A)  |  A = 10^(dB/20)'
+    : 'dB = 10 × log₁₀(P)  |  P = 10^(dB/10)';
+  updateDB();
+  updateRatio();
+}
+
+function dbToRatio(db) {
+  return dbMode === 'amplitude' ? Math.pow(10, db / 20) : Math.pow(10, db / 10);
+}
+
+function ratioToDb(ratio) {
+  return dbMode === 'amplitude' ? 20 * Math.log10(ratio) : 10 * Math.log10(ratio);
+}
+
+function describeGain(db) {
+  if (db >= 20) return '🔊 very loud';
+  if (db >= 12) return '🔔 loud';
+  if (db >= 6) return '↑ +6dB = ×2';
+  if (db >= 3) return '↑ +3dB = ×1.41';
+  if (db >= 0.5) return '↑ slight boost';
+  if (db >= -0.5) return '≈ unity';
+  if (db >= -3) return '↓ slight cut';
+  if (db >= -6) return '↓ -6dB = ×0.5';
+  if (db >= -12) return '↓↓ significant cut';
+  if (db >= -20) return '↓↓↓ low level';
+  if (db >= -60) return '○ near silence';
+  return '⬛ silence';
+}
+
+function updateDB() {
+  const db = parseFloat(document.getElementById('dbInput').value);
+  if (isNaN(db)) return;
+  
+  const ratio = dbToRatio(db);
+  const pct = ratio * 100;
+  
+  document.getElementById('db-ratio').innerHTML = fmt(ratio, 4) + ' <span>×</span>';
+  document.getElementById('db-percent').innerHTML = fmt(pct, 2) + ' <span>%</span>';
+  document.getElementById('db-gain').textContent = describeGain(db);
+
+  // VU meter: map -40..+12 to 0..100%
+  const vuPct = Math.min(100, Math.max(0, (db + 40) / 52 * 100));
+  document.getElementById('vuFill').style.width = vuPct + '%';
+
+  const slider = document.getElementById('dbSlider');
+  if (db >= -40 && db <= 40) slider.value = db;
+}
+
+function updateRatio() {
+  const ratio = parseFloat(document.getElementById('ratioInput').value) || 1;
+  if (ratio <= 0) return;
+  const db = ratioToDb(ratio);
+  document.getElementById('ratio-db').innerHTML = fmt(db, 2) + ' <span>dB</span>';
+  buildDbBars(ratio);
+}
+
+function buildDbBars(ratio) {
+  const container = document.getElementById('dbBars');
+  container.innerHTML = '';
+  
+  const refs = [
+    { label: 'ratio', val: ratio },
+    { label: '×1 ref', val: 1 },
+    { label: '×2', val: 2 },
+    { label: '×10', val: 10 },
+  ];
+  
+  const max = Math.max(...refs.map(r => r.val), ratio);
+  
+  refs.forEach(r => {
+    const pct = (r.val / max) * 100;
+    const color = r.label === 'ratio' ? 'var(--accent)' : 'var(--muted)';
+    container.innerHTML += `
+      <div class="db-bar-row">
+        <div class="db-bar-label">${r.label}</div>
+        <div class="db-bar"><div class="db-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+      </div>`;
+  });
+}
+
+function buildRefTable() {
+  const refs = [
+    ['+40 dB', '×100 (amp)', '🔊'],
+    ['+20 dB', '×10 (amp)', '🔊'],
+    ['+12 dB', '×4 (amp)', '📢'],
+    ['+6 dB', '×2 (amp)', '↑↑'],
+    ['+3 dB', '×√2 (amp)', '↑'],
+    ['0 dB', '×1 (unity)', '≈'],
+    ['−3 dB', '×0.707', '↓'],
+    ['−6 dB', '×0.5', '↓↓'],
+    ['−20 dB', '×0.1', '🔇'],
+    ['−60 dB', '×0.001', '○'],
+  ];
+  const container = document.getElementById('refTable');
+  refs.forEach(([db, ratio, icon]) => {
+    container.innerHTML += `
+      <div class="result-item" style="cursor:default">
+        <div class="result-name">${icon} ${db}</div>
+        <div class="result-value" style="font-size:13px; color: var(--text)">${ratio}</div>
+      </div>`;
+  });
+}
+
+// ============ INIT ============
+updateMS();
+updateDist();
+updateHz();
+updateWL();
+updateDB();
+updateRatio();
+buildRefTable();
+</script>
+</body>
+</html>
